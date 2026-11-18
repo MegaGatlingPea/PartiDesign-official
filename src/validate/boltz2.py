@@ -434,7 +434,7 @@ class Boltz2Backend:
         features["record"] = native.record
         return data, features, molecules, evidence
 
-    def _forward(self, kind, features, *, seed):
+    def _forward(self, kind, features, *, seed, steering=False):
         import torch
         from pytorch_lightning import seed_everything
         from boltz.data.module.inferencev2 import collate
@@ -446,8 +446,17 @@ class Boltz2Backend:
             if key not in _HOST_BATCH_FIELDS:
                 batch[key] = batch[key].to(self.device)
         autocast = torch.autocast(device_type="cuda", dtype=torch.bfloat16, enabled=self.device.startswith("cuda"))
-        with torch.inference_mode(), autocast:
-            prediction = self.models[kind].predict_step(batch, 0)
+        model = self.models[kind]
+        steering = kind == "confidence" and steering
+        if steering:
+            original_steering = model.steering_args
+            model.steering_args = dict(original_steering, fk_steering=True, physical_guidance_update=True)
+        try:
+            with torch.inference_mode(), autocast:
+                prediction = model.predict_step(batch, 0)
+        finally:
+            if steering:
+                model.steering_args = original_steering
         if prediction.get("exception"):
             raise RuntimeError(f"Boltz-2 {kind} prediction failed (native OOM/exception)")
         return prediction, batch
@@ -563,12 +572,16 @@ class Boltz2Backend:
         payload_path = processed / "payload.json"
         _write_json(payload_path, payload)
         data, features, molecules, evidence = self._features(native, payload)
+        steering = self.config.get("steering", False) and any(
+            chain["modality"] == "ligand" for chain in payload["chains"])
         evidence.update(adapter_revision=ADAPTER_REVISION, phase="structure", seed=self.config["seed"],
+                        steering=steering,
                         recycling_steps=self.config["recycles"], sampling_steps=self.config["steps"],
                         diffusion_samples=self.config["samples"], max_parallel_samples=1)
         evidence_path = output / ".boltz2" / "structure_model_input.json"
         _write_json(evidence_path, evidence)
-        prediction, batch = self._forward("confidence", features, seed=self.config["seed"])
+        prediction, batch = self._forward(
+            "confidence", features, seed=self.config["seed"], steering=steering)
         for sample in wanted:
             folder = output / f"complex_sample{sample}"
             native_folder = output / ".boltz2" / f"complex_sample{sample}"
@@ -671,6 +684,7 @@ class Boltz2Backend:
                         source_structure=str(pose_path), payload_path=str(payload_path), seed=seed,
                         diffusion_samples=self.config["affinity_samples"], sampling_steps=self.config["affinity_steps"],
                         recycling_steps=5, max_parallel_samples=1, affinity_mw_correction=False,
+                        steering=False,
                         scored_pose_definition="native internal diffusion sample selected by descending iptm")
         evidence_path = native_dir / "affinity_model_input.json"
         _write_json(evidence_path, evidence)

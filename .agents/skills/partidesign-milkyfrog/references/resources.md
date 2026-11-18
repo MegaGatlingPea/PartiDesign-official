@@ -97,6 +97,9 @@ Count initial candidates and sequence proposals, then each transition's selected
 parents, retained parents/partial replicas, subsequent refolds and final samples.
 Include paired AF2 predictions or native affinity work where applicable, and
 account for supported reuse of matching completed structure predictions.
+Boltz-2 `steering: true` adds structure-sampling work. Its `affinity` switch
+controls values and binding probabilities together; requesting one output
+does not reduce that evaluation's compute.
 Filters, failures and deduplication can reduce realized counts; show the planned
 work without assuming a favorable pass rate. `max_pass` limits survivors after
 refolding and cannot save the refolds already submitted in that round.

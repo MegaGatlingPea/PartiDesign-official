@@ -571,6 +571,7 @@ boltz2:
   samples: 1
   recycles: 3
   steps: 200
+  steering: false
   affinity: true
   affinity_samples: 5
   affinity_steps: 200
@@ -578,11 +579,23 @@ boltz2:
   msa: {mode: auto, source: colabfold}
 ```
 
-These are the defaults. Each structure sample receives its own five-sample,
-200-step native affinity evaluation. Affinity internally samples cropped poses
-from that structure and preserves the selected internal sample and scored-pose
-evidence. Set `boltz2.affinity: false` for structure
-prediction only. `mode` currently accepts only `complex`.
+These are the defaults; `--plan` shows the resolved settings. Set
+`boltz2.steering: true` to enable native physical/FK steering during structure
+sampling when the complex contains a ligand. It adds sampling work; polymer-only
+complexes do not use it. Hotspot/pocket conditioning remains soft and does not
+force contacts.
+
+`boltz2.affinity` controls **both affinity values and binding probabilities**.
+It defaults to `true` and requires an eligible ligand request. Set `false`
+to run structure prediction only. Selecting just one output column does not save
+model computation. The separate affinity checkpoint always runs with steering
+disabled. For example, a config can use
+`boltz2: {steering: true, affinity: false}`.
+
+Each structure sample receives its own five-sample, 200-step native affinity
+evaluation when enabled. Affinity internally samples cropped poses from that
+structure and preserves the selected internal sample and scored-pose evidence.
+`mode` currently accepts only `complex`.
 
 Reports preserve all six native affinity fields:
 

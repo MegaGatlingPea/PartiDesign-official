@@ -91,6 +91,14 @@ candidates and the separate native-confidence representative/ranking policy.
 Affinity internally re-samples; the scored-pose/crop evidence is retained and
 is not the public confidence-stage CIF.
 
+In a validation config, `boltz2: {steering: true, affinity: false}` enables native
+physical/FK steering for ligand-containing complex prediction and skips affinity.
+Defaults are `steering: false` and eligible `affinity: true`; inspect `--plan`.
+Steering adds sampling work, leaves hotspot/pocket conditioning soft and does
+not force contacts. It never applies to the separate affinity checkpoint.
+Affinity values and binding probabilities share one switch; selecting only one
+output does not save computation.
+
 ## Make the sequence budget explicit
 
 `gt:1` means original generated identities, reported as branch `self`; it does

@@ -236,6 +236,10 @@ def _context_matches(record: Mapping[str, Any], context: Mapping[str, Any]) -> b
             if _msa_context_identity(record.get(key)) != _msa_context_identity(value):
                 return False
             continue
+        if key == "boltz2_settings" and isinstance(value, Mapping) and isinstance(record.get(key), Mapping):
+            if not _same_value({"steering": False, **record[key]}, {"steering": False, **value}):
+                return False
+            continue
         if value is None or key not in record or not _same_value(record[key], value):
             if value is not None:
                 return False

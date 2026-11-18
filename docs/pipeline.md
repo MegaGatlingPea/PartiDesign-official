@@ -359,6 +359,28 @@ free designed ligand with eligible protein context; see the
 Without eligible protein context, including context-free ligand design, final
 keeps structure validation and records affinity as not applicable.
 
+Steering defaults to `false`; native affinity (value and binding probability
+together) defaults to `false` for iteration and `true` for final validation.
+Control them independently for each stage in a workflow config:
+
+```yaml
+preset: ligand
+iteration:
+  refold:
+    validation:
+      boltz2: {steering: true, affinity: false}
+final:
+  validation:
+    boltz2: {steering: true, affinity: true}
+```
+
+Steering adds native physical/FK sampling work for ligand-containing complexes;
+hotspot/pocket conditioning remains soft, without forced contacts. It never
+applies to the separate affinity checkpoint. Set final `affinity: false` to
+skip both affinity outputs; choosing only one output does not reduce compute.
+Inspect the resolved stage settings with `--plan`. See
+[Boltz-2 settings](validate.md#boltz-2-proteinligand-validation).
+
 For two rounds with fast first-round refolding and Boltz-2 in round 2, save this
 workflow as `ligand_two_rounds.yaml`:
 

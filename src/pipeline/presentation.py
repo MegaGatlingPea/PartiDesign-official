@@ -223,6 +223,8 @@ def plan_view(cfg):
             msa = _msa_view(stage)
             if msa is not None:
                 row["msa"] = msa
+            if stage["method"] == "boltz2":
+                row["boltz2"] = {key: stage["validation"]["boltz2"][key] for key in ("steering", "affinity")}
             if stage["sequence_source"] != "auto":
                 row["mpnn_source"] = stage["sequence_source"]
             if stage["sequence_settings"]:
@@ -246,6 +248,8 @@ def plan_view(cfg):
             final_view["samples"] = {v["method"]: v["validation"][REFOLD_METHODS[v["method"]].group]["samples"] for v in final["validators"]}
         final_view['msa'] = {}
         for validator in final.get('validators', [final]):
+            if validator["method"] == "boltz2":
+                final_view["boltz2"] = {key: validator["validation"]["boltz2"][key] for key in ("steering", "affinity")}
             msa = _msa_view(validator)
             if msa is not None:
                 final_view['msa'][validator['method']] = msa

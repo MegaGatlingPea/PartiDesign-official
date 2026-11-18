@@ -11,8 +11,9 @@ partidesign screen configs/examples/screen.yaml --task ligand_screen \
 ```
 
 Remove `--plan` to predict after preparing the selected models. Plans validate
-the input tables and show sample counts, resources, MSA policy and pocket support
-without loading prediction models or creating output directories.
+the input tables and show sample counts, resources, MSA policy, pocket support
+and Boltz-2 settings without loading prediction models or creating output
+directories.
 
 ## Task YAML and candidate CSV
 
@@ -74,9 +75,11 @@ candidate ranking:
 
 Candidate rankings are separate for each method and modality. Defaults are
 descending `design_ipsae` for polymers, descending
-`boltz2_affinity_probability_binary` for Boltz-2 ligand candidates, and descending
-`ligand_iptm` for ligand candidates using other methods. Missing metrics remain
-unavailable and unranked. Override the candidate ordering within a task with:
+`boltz2_affinity_probability_binary` for Boltz-2 ligand candidates with affinity
+enabled, and descending `ligand_iptm` for other ligand predictions, including
+Boltz-2 with affinity disabled. Missing metrics remain unavailable and unranked.
+An explicit affinity ranking metric with affinity disabled is rejected. Override
+the candidate ordering within a task with:
 
 ```yaml
 ranking: {metric: design_plddt, order: desc}
@@ -88,11 +91,24 @@ polymer pair and retains the highest pair score; directional values remain in
 the prediction evidence. `binder_iptm` and `ligand_iptm` use scoped native
 chain-pair confidence. These metrics use a 0–1 scale.
 
-Boltz-2 affinity is evaluated for the selected structure representative when
-the request has one designed ligand and eligible protein context. Its native
-affinity calculation internally samples cropped poses and retains the selected
-internal sample and pose evidence. The binding probability is in [0, 1]; value
-fields retain native `log10(IC50 in µM)` units. See
+Boltz-2 affinity defaults to enabled for the selected structure representative
+when the request has one designed ligand and eligible protein context. To use
+steering and skip affinity, add this to the named screen task:
+
+```yaml
+boltz2: {steering: true, affinity: false}
+```
+
+`steering` defaults to `false`. Enabling it adds native physical/FK sampling
+work whenever the complex contains a ligand, including a ligand context.
+Polymer-only requests do not use it. Pocket conditioning remains soft, without
+forced contacts. The separate affinity checkpoint always has steering off.
+
+`affinity` controls affinity values and binding probabilities together; choosing
+only one output does not save computation. When enabled, native affinity
+internally samples cropped poses and retains the selected internal sample and
+pose evidence. Binding probability is in [0, 1]; value fields retain native
+`log10(IC50 in µM)` units. See
 [Boltz-2 validation](validate.md#boltz-2-proteinligand-validation).
 
 ## Context MSA, templates and pockets

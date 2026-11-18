@@ -9,7 +9,7 @@ import os
 from pathlib import Path
 import tempfile
 
-from .config import affinity_eligible, ranking_for, request_for
+from .config import affinity_eligible, boltz2_settings, ranking_for, request_for
 from src.validate.resources import worker_capacity, worker_resources
 
 _GROUPS = {"esmfold2-fast": "esmfold2", "esmfold2-standard": "esmfold2",
@@ -58,6 +58,8 @@ def method_config(task, method, args=None):
     result = copy.deepcopy(DEFAULTS)
     result["methods"] = [method]
     result[_GROUPS[method]]["samples"] = task["samples"]
+    if method == "boltz2":
+        result["boltz2"].update(boltz2_settings(task))
     if args is not None:
         for field in ("worker_gpus", "worker_cpus"):
             value = getattr(args, field, None)
@@ -117,6 +119,8 @@ def make_plan(tasks, args):
                              msa=[dict(chain=c["id"], modality=c["modality"],
                                        **{k:_consumer_settings(c,method)[k] for k in ("mode","source","templates","max_template_date")})
                                   for c in task["contexts"]]))
+            if method == "boltz2":
+                jobs[-1]["boltz2"] = {key: config["boltz2"][key] for key in ("steering", "affinity")}
     return {"command": "screen", "tasks": len(tasks), "jobs": jobs,
             "representative": "native confidence before candidate ranking", "pocket_filter": False}
 
@@ -135,6 +139,11 @@ def _prediction_complete(prediction):
         if path and not Path(path).is_file():
             return False
     return True
+
+
+def _affinity_required(method, config, request):
+    return method == "boltz2" and config["boltz2"]["affinity"] and affinity_eligible(request)
+
 
 def _affinity_complete(prediction):
     if not prediction or not all(_finite(prediction.get("confidence", {}).get("boltz2_"+name)) for name in (
@@ -197,7 +206,7 @@ class ScreenWorker:
             if {int(p["sample"]) for p in predictions} != set(range(requested)):
                 raise ValueError("Native backend did not return all requested structure samples")
             selected = representative(predictions)
-            if self.method == "boltz2" and affinity_eligible(job["request"]):
+            if _affinity_required(self.method, self.config, job["request"]):
                 if not _affinity_complete(selected):
                     selected = self._models().add_affinity(selected)
                     predictions = [selected if int(p["sample"]) == int(selected["sample"]) else p for p in predictions]
@@ -225,6 +234,9 @@ def _signature(value):
             if key in {"worker_gpus", "worker_cpus", "refresh", "search_workers", "cpu_budget",
                        "jackhmmer_n_cpu", "nhmmer_n_cpu", "timeout_seconds"}:
                 continue
+            if key == "boltz2" and isinstance(item, dict) and item.get("steering") is False:
+                # This default did not exist in historical method configurations.
+                item = {name: setting for name, setting in item.items() if name != "steering"}
             if key == "mode" and item in {"auto", "cache-only"}:
                 item = "enabled"
             result[key] = _signature(item)
@@ -351,7 +363,7 @@ def run(tasks, args, repo, model_root):
                     old = _read_json(state_path)
                     if old and old.get("identity") != request_identity:
                         raise ValueError(f"Screen request changed for {task['name']}/{row['id']}/{method}")
-                    if _record_complete(old, task["samples"], method=="boltz2" and affinity_eligible(logical)):
+                    if _record_complete(old, task["samples"], _affinity_required(method, config, logical)):
                         continue
                     if old and old.get("request"):
                         request = old["request"]

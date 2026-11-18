@@ -9,7 +9,7 @@ def add_arguments(parser):
     _model_location(parser)
     _single(parser,"--worker-gpus",type=float,help="GPU fraction per resident worker in (0,1], same as pipeline/validate")
     _single(parser,"--worker-cpus",type=float,help="Positive CPU allocation per resident worker")
-    parser.add_argument("--plan",action="store_true",help="Show jobs, resource reservations and context policies without prediction or writing")
+    parser.add_argument("--plan",action="store_true",help="Show jobs, resource reservations, context policies and Boltz options without prediction or writing")
     parser.add_argument("--resume",action="store_true",help="Reuse matching complete requests and finish incomplete stages")
     _msa_options(parser)
 

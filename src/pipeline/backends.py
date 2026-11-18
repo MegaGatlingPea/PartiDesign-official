@@ -314,9 +314,12 @@ def _model_settings(config, method, payload=None, *, structure=False):
     if method == "mol1-constraint":
         from src.validate.mol1 import CONSTRAINT_ADAPTER_REVISION
         settings["adapter_revision"] = CONSTRAINT_ADAPTER_REVISION
-    if method == "boltz2" and structure:
-        for key in ("affinity", "affinity_samples", "affinity_steps"):
-            settings.pop(key, None)
+    if method == "boltz2":
+        if not settings.get("steering"):
+            settings.pop("steering", None)  # Preserve existing unsteered cache keys.
+        if structure:
+            for key in ("affinity", "affinity_samples", "affinity_steps"):
+                settings.pop(key, None)
     if spec.family == "esmfold2" and payload is not None and payload.get("msa_policy") == "none":
         # Preserve the historical query-only request identity and RNG contract.
         for key in ("msa_max_depth", "msa_column_mask_rate", "msa_subsample_at_inference"):
@@ -938,9 +941,28 @@ class NativeOwner:
 
     def _finish_predictions(self,request_key,predictions,method,config,root):
         """Durably enrich an existing Boltz pose, never rerunning confidence."""
-        if method != "boltz2" or not config["boltz2"]["affinity"]:
+        if method != "boltz2":
             return self._remember_prediction(request_key,predictions)
         from src.validate.boltz2 import AFFINITY_FIELDS
+        if not config["boltz2"]["affinity"]:
+            # Preserve affinity artifacts in the shared cache, but exclude them
+            # from the structure-only stage's predictions.
+            result = self._remember_prediction(request_key, predictions)
+            for prediction in result:
+                confidence = prediction.get("confidence", {})
+                for field in AFFINITY_FIELDS:
+                    confidence.pop("boltz2_" + field, None)
+                prediction["boltz2_affinity_requested"] = False
+                metadata = prediction.get("metadata", {})
+                keep = {"boltz2_affinity_eligible", "boltz2_affinity_resume",
+                        "boltz2_affinity_unavailable_reason"}
+                for key in list(metadata):
+                    if key.startswith("boltz2_affinity_") and key not in keep:
+                        del metadata[key]
+                metadata.pop("affinity_required_artifacts", None)
+                metadata.pop("pipeline_affinity_config", None)
+                metadata["boltz2_affinity_requested"] = False
+            return result
         settings=config["boltz2"]
         requested={key:settings[key] for key in ("seed","affinity_samples","affinity_steps")}
         from partidesign.paths import community_asset

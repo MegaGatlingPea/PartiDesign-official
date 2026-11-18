@@ -73,7 +73,7 @@ DEFAULTS = {
              "triangle_attention": "auto", "checkpoint": None,
              "msa": copy.deepcopy(DEFAULT_MSA_CONFIG)},
     "boltz2": {"samples": 1, "mode": "complex", "recycles": 3, "steps": 200,
-               "affinity": True, "affinity_samples": 5, "affinity_steps": 200,
+               "steering": False, "affinity": True, "affinity_samples": 5, "affinity_steps": 200,
                "seed": 101, "msa": copy.deepcopy(DEFAULT_MSA_CONFIG)},
     "scorer": {"enabled": False, "original": True, "refold": True,
                "checkpoint": "ckpts/partiscore.ckpt", "weights": "raw",
@@ -359,8 +359,9 @@ def validate_boltz2_settings(value):
         raise ValueError("boltz2.seed must be a uint32 integer")
     if value["mode"] != "complex":
         raise ValueError("boltz2.mode currently supports complex only")
-    if type(value["affinity"]) is not bool:
-        raise ValueError("boltz2.affinity must be boolean")
+    for key in ("steering", "affinity"):
+        if type(value[key]) is not bool:
+            raise ValueError(f"boltz2.{key} must be boolean")
     value["msa"] = validate_msa_settings(value["msa"])
     return value
 

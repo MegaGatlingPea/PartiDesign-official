@@ -379,6 +379,8 @@ def _score_profile(method, validation):
             method == "esmfold2-fast" or settings.get("msa", {}).get("mode", "off") == "off"):
         inactive = {"msa", "msa_max_depth", "msa_column_mask_rate", "msa_subsample_at_inference"}
         settings = {key: value for key, value in settings.items() if key not in inactive}
+    if method == "boltz2" and settings.get("steering") is False:
+        settings = {key: value for key, value in settings.items() if key != "steering"}
     return json.dumps([method, settings], sort_keys=True)
 
 

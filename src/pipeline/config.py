@@ -757,7 +757,7 @@ def normalize_legacy_esmfold2_snapshot(config: dict) -> dict:
 
 
 def normalize_resume_snapshot(config: dict) -> dict:
-    """Ignore only the newly added settings of an unselected model on resume."""
+    """Compare saved workflows with compatible defaults for added settings."""
     result = normalize_legacy_esmfold2_snapshot(config)
     for task in result.get("tasks", {}).values():
         final = task.get("final", {})
@@ -766,6 +766,8 @@ def normalize_resume_snapshot(config: dict) -> dict:
             methods = validation.get("methods", [stage.get("method")])
             if "mol1-constraint" not in methods:
                 validation.pop("mol1_constraint", None)
+            if "boltz2" in validation:
+                validation["boltz2"].setdefault("steering", False)
     return result
 
 

@@ -18,10 +18,20 @@ mol1-constraint and boltz2;
 AF2-IG is excluded. `samples` defaults to 1. Each model first chooses its sample
 using native confidence, then ranks candidates within each modality. Polymer
 ranking defaults to symmetric `design_ipsae`. Ligand Boltz ranking uses native
-binder probability; other models use scoped `ligand_iptm`. Missing metrics stay
-missing, never fall back to global iPTM. No cross-model score averaging occurs.
+binder probability when affinity is enabled; otherwise it uses scoped
+`ligand_iptm`, as other models do. An explicit affinity rank with affinity off
+fails. Missing metrics stay missing, never fall back to global iPTM.
+No cross-model score averaging occurs.
 `ranking: {metric: NAME, order: desc}` explicitly overrides ranking. All structures
 remain under `predictions/`; read scores.csv, samples.csv and rankings/.
+
+A named task can set `boltz2: {steering: true, affinity: false}`; `--plan`
+shows the effective settings. Defaults are `steering: false` and eligible
+`affinity: true`. Steering adds physical/FK structure-sampling work whenever any
+ligand is present, including ligand context; it has no effect on polymer-only
+requests. Pocket conditioning stays soft, without forced contacts. Affinity
+controls values and binding probabilities together; selecting one output does
+not save computation. Its separate checkpoint always has steering disabled.
 
 Context MSA/template settings use the existing shared cache. Set task `msa`,
 optionally override a context chain's `msa`, then explicit CLI flags take priority.

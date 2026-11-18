@@ -337,6 +337,13 @@ motif-scaffolding stage is added. Pocket postfiltering is off; applicable native
 Boltz pocket conditioning comes from exact source hotspot mappings. Iteration
 ranks design-only pLDDT. Exact isomeric SMILES dedup preserves stereo/charge.
 No-context ligand generation is allowed; affinity needs eligible protein context.
+Boltz defaults to `steering: false` in both stages, with `affinity: false` for
+iteration and `affinity: true` for final. Configure these under
+`iteration.refold.validation.boltz2` and `final.validation.boltz2`; inspect
+`--plan`. Steering adds physical/FK structure sampling when any ligand is
+present, keeps hotspot conditioning soft and never affects the affinity
+checkpoint. Affinity values and binding probabilities share one switch;
+selecting one output does not save computation.
 Boltz final reuses equivalent structure evidence and adds eligible native
 affinity with its own internal sampling/pose evidence. Without eligible protein
 context, structure validation continues and affinity is recorded as not applicable. Read docs/pipeline.md for capabilities. Equivalent prediction requests reuse evidence; parent-relative

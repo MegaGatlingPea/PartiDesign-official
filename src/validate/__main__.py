@@ -294,6 +294,7 @@ def main(argv=None):
                 result[group + "_msa"] = msa_view(group)
         if "boltz2" in cfg["methods"]:
             result["boltz2_msa"] = msa_view("boltz2")
+            result["boltz2"] = {key: cfg["boltz2"][key] for key in ("steering", "affinity")}
         print(json.dumps(result, indent=2))
         return 0
     emit({"phase": "planning", "tasks": len(tasks), "methods": cfg["methods"]})

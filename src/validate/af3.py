@@ -236,6 +236,10 @@ def normalize_af3_confidence(
       raise AF3ValidationError("AF3 native confidence file must be a mapping")
   confidence = dict(raw)
   confidence.update(result.get("confidence") or {})
+  if result.get("model") == "boltz2" and result.get("boltz2_affinity_requested") is False:
+    from .boltz2 import AFFINITY_FIELDS
+    for field in AFFINITY_FIELDS:
+      confidence.pop("boltz2_" + field, None)
   # Top-level native values are authoritative before the private file is written.
   for name in (
       "full_pae", "full_pde", "chain_ptm", "chain_pair_iptm", "chain_ids",

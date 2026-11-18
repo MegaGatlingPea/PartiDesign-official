@@ -9,7 +9,12 @@ from src.validate.msa_options import cli_settings
 
 METHODS = ("esmfold2-fast", "esmfold2-standard", "af3", "af3-la", "mol1", "mol1-constraint", "boltz2")
 MODALITIES = ("protein", "peptide", "rna", "dna", "ligand")
-_TASK_FIELDS = {"methods", "samples", "contexts", "candidates", "ranking", "msa"}
+_TASK_FIELDS = {"methods", "samples", "contexts", "candidates", "ranking", "msa", "boltz2"}
+_BOLTZ2_DEFAULTS = {"steering": False, "affinity": True}
+_AFFINITY_METRICS = frozenset("boltz2_" + name for name in (
+    "affinity_pred_value", "affinity_probability_binary",
+    "affinity_pred_value1", "affinity_probability_binary1",
+    "affinity_pred_value2", "affinity_probability_binary2"))
 _CHAIN_FIELDS = {"type", "sequence", "pocket", "msa"}
 _NAME = re.compile(r"^[A-Za-z0-9_-]+$")
 _CHAIN = re.compile(r"^[A-Za-z][A-Za-z0-9_]{0,31}$")
@@ -117,6 +122,14 @@ def load_tasks(path, *, selected=(), args=None, cwd=None):
         methods = value.get("methods")
         if (not isinstance(methods, list) or not methods or any(method not in METHODS for method in methods) or len(set(methods)) != len(methods)):
             raise ValueError(f"{name}.methods must be a unique nonempty list from {', '.join(METHODS)}")
+        boltz2 = value.get("boltz2", {})
+        if "boltz2" in value:
+            if "boltz2" not in methods:
+                raise ValueError(f"{name}.boltz2 requires boltz2 in methods")
+            _closed(boltz2, set(_BOLTZ2_DEFAULTS), f"{name}.boltz2")
+            for setting, item in boltz2.items():
+                if type(item) is not bool:
+                    raise ValueError(f"{name}.boltz2.{setting} must be a boolean")
         samples = value.get("samples", 1)
         if type(samples) is not int or samples < 1:
             raise ValueError(f"{name}.samples must be a positive integer")
@@ -162,8 +175,15 @@ def load_tasks(path, *, selected=(), args=None, cwd=None):
             raise ValueError(f"{name}.candidates must be a local CSV path")
         candidate_path = Path(filename).expanduser()
         candidate_path = (candidate_path if candidate_path.is_absolute() else cwd / candidate_path).resolve()
-        tasks[name] = dict(name=name, methods=list(methods), samples=samples, contexts=chains,
-                           candidates=str(candidate_path), rows=read_candidates(candidate_path), ranking=ranking)
+        task = dict(name=name, methods=list(methods), samples=samples, contexts=chains,
+                    candidates=str(candidate_path), rows=read_candidates(candidate_path), ranking=ranking)
+        # Keep old task/resume identities for omitted or explicit default options.
+        overrides = {key: item for key, item in boltz2.items() if item != _BOLTZ2_DEFAULTS[key]}
+        if overrides:
+            task["boltz2"] = overrides
+        if "boltz2" in methods:
+            ranking_for(task, "ligand", "boltz2")
+        tasks[name] = task
     return tasks
 
 def request_for(task, row):
@@ -189,8 +209,14 @@ def affinity_eligible(request):
             and any(c["modality"] == "protein" for c in contexts)
             and all(c["modality"] in {"protein", "ligand"} for c in contexts))
 
+def boltz2_settings(task):
+    return {**_BOLTZ2_DEFAULTS, **task.get("boltz2", {})}
+
 def ranking_for(task, modality, method):
+    affinity = method == "boltz2" and boltz2_settings(task)["affinity"]
     if task.get("ranking"):
+        if method == "boltz2" and not affinity and task["ranking"]["metric"] in _AFFINITY_METRICS:
+            raise ValueError(f"ranking.metric {task['ranking']['metric']!r} requires boltz2.affinity: true")
         return task["ranking"]
-    metric = ("boltz2_affinity_probability_binary" if method == "boltz2" else "ligand_iptm") if modality == "ligand" else "design_ipsae"
+    metric = ("boltz2_affinity_probability_binary" if affinity else "ligand_iptm") if modality == "ligand" else "design_ipsae"
     return {"metric": metric, "order": "desc"}
